@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>وقت | مذكراتي الروحية 2027</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Tajawal:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#FAF7F2;--card:#fff;--line:#E6DDCE;--text:#3A322C;--muted:#6F645C;--olive:#5C6B53;--on:#fff;--gold:#8C6C2C;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#1D1A17;--card:#282420;--line:#453E36;--text:#EFE8DD;--muted:#B5AA9C;--olive:#A9BA9C;--on:#1D1A17;--gold:#D8B66E}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#1D1A17;--card:#282420;--line:#453E36;--text:#EFE8DD;--muted:#B5AA9C;--olive:#A9BA9C;--on:#1D1A17;--gold:#D8B66E}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.7 Tajawal,Tahoma,sans-serif}
+main{max-width:46rem;margin:auto;padding:1rem}h1,h2,.v{font-family:Amiri,serif;margin:.3rem 0}
+.c{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:1rem;margin:.8rem 0;overflow-wrap:anywhere;white-space:pre-line}
+form.c{white-space:normal}
+input,textarea,select,button{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.5rem .7rem}
+input:not([type=checkbox]),textarea,select{width:100%;margin-bottom:.7rem}
+button{cursor:pointer}.p{background:var(--olive);color:var(--on);border-color:var(--olive)}
+nav{display:flex;gap:.4rem;overflow-x:auto;padding:.6rem 0}nav button{white-space:nowrap}
+label{display:block}.m{color:var(--muted);font-size:.9rem}.v{font-size:1.5rem;color:var(--gold)}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,createUserWithEmailAndPassword,updateProfile,sendPasswordResetEmail,signOut} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+import {getFirestore,collection,doc,getDocs,setDoc,deleteDoc} from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
+// ===== الصق هنا إعدادات مشروعك من Firebase =====
+const firebaseConfig={
+  apiKey:"PASTE_HERE",
+  authDomain:"PASTE_HERE",
+  projectId:"PASTE_HERE",
+  appId:"PASTE_HERE"
+};
+const app=document.getElementById('app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const today=()=>{const d=new Date();return new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10)};
+let user=null,page='home',date=today(),msg='';
+/* [العنوان, الحقول] : * نص طويل، ? اختيار */
+const S={
+prayer:['الصلوات',['الصلاة=باكر|الساعة الثالثة|الساعة السادسة|الساعة التاسعة|الغروب|النوم|صلاة شخصية','?تمت الصلاة','*كلمات لمستني','*طلبة خاصة','*تأملي']],
+bible:['الكتاب المقدس',['السفر','الإصحاح','الآيات','*آية لمستني','?أضف للمفضلة','*ماذا تعلمت عن الله؟','*وصية أحتاج أطبقها','*أسئلة للدراسة']],
+check:['محاسبة النفس',['?خصصت وقتًا حقيقيًا لربنا','?صليت بقلب حاضر','?انفعلت أو غضبت','?حكمت على أحد','?استمعت قبل أن أرد','?تعاملت بهدوء في موقف مستفز','*أفضل تصرف اليوم','*تصرف لست راضيًا عنه','*لو تكرر الموقف سأفعل','أكثر شيء شتتني','*أشكر ربنا على','*أطلب تغيير','*قرار صغير للغد']],
+sermon:['العظات',['عنوان العظة','المتكلم','رابط العظة','*الملخص','جملة أثرت فيّ','تطبيق عملي']],
+book:['الكتاب الروحي',['اسم الكتاب','المؤلف','وصلت لصفحة','*اقتباسات وتأملات']],
+liturgy:['القداس',['قراءات القداس','*تأملات','ألحان ومردات أعجبتني']],
+confess:['الاعتراف',['*موضوعات أريد مناقشتها','*إرشادات حصلت عليها','خطوات عملية']],
+task:['مش دلوقتي',['الفكرة أو المهمة','النوع=مهمة|فكرة|رسالة|مذاكرة|روحي','?تمت']],
+letter:['رسالة لنفسي',['*رسالتي لنفسي']]
+};
+const V=[['تَعَلَّمُوا مِنِّي، لأَنِّي وَدِيعٌ وَمُتَوَاضِعُ الْقَلْبِ','متى 11: 29'],['لِكُلِّ شَيْءٍ زَمَانٌ، وَلِكُلِّ أَمْرٍ تَحْتَ السَّمَاوَاتِ وَقْتٌ','جامعة 3: 1'],['الْجَوَابُ اللَّيِّنُ يَصْرِفُ الْغَضَبَ','أمثال 15: 1'],['أَلْقِ عَلَى الرَّبِّ هَمَّكَ فَهُوَ يَعُولُكَ','مزمور 55: 22'],['اِسْهَرُوا وَصَلُّوا لِئَلاَّ تَدْخُلُوا فِي تَجْرِبَةٍ','متى 26: 41']];
+let edit=null,timer=null;
+let cache=null,auth,db,signing=false;
+const data=()=>cache;
+const ref=id=>doc(db,'users',user,'items',id);
+const fail=e=>{console.error(e);msg='تعذر الحفظ على السيرفر. تأكد من الإنترنت وحاول مرة أخرى';render()};
+const ERR={'auth/email-already-in-use':'الإيميل مسجل بالفعل','auth/invalid-credential':'الإيميل أو كلمة السر غير صحيحة','auth/weak-password':'كلمة السر لازم 6 حروف على الأقل','auth/invalid-email':'الإيميل غير صحيح'};
+function login(){
+app.innerHTML=`<h1>وقت 2027</h1><p class="m">مش بس أعدّي الأيام.. أعيشها مع ربنا</p>
+<form class="c" id="f"><label>اسمك (للحساب الجديد)<input id="n" maxlength="40"></label><label>الإيميل<input id="em" type="email" required></label>
+<label>كلمة السر<input id="k" type="password" required minlength="6"></label>
+<button class="p" value="in">دخول</button> <button value="new">حساب جديد</button> <button type="button" id="re">نسيت كلمة السر</button><p role="alert">${esc(msg)}</p></form>`;
+const $=id=>document.getElementById(id),say=t=>{msg=t;const p=app.querySelector('[role=alert]');if(p)p.textContent=t};
+$('re').onclick=async()=>{try{await sendPasswordResetEmail(auth,$('em').value.trim());say('لو الإيميل مسجل هتوصلك رسالة')}catch(e){say('اكتب إيميلك الأول')}};
+$('f').onsubmit=async e=>{e.preventDefault();
+const make=e.submitter&&e.submitter.value==='new',name=$('n').value.trim(),em=$('em').value.trim(),pw=$('k').value;
+if(make&&!name)return say('اكتب اسمك');
+try{if(make){signing=true;const r=await createUserWithEmailAndPassword(auth,em,pw);await updateProfile(r.user,{displayName:name});signing=false;await enter(r.user)}
+else await signInWithEmailAndPassword(auth,em,pw)}catch(x){signing=false;say(ERR[x.code]||'حصلت مشكلة، حاول مرة أخرى')}};
+}
+async function enter(u){
+user=u.uid;
+try{const q=await getDocs(collection(db,'users',user,'items'));cache={name:u.displayName||'',items:q.docs.map(d=>d.data())};msg='';page='home';render()}
+catch(e){console.error(e);user=null;msg='تعذر تحميل البيانات';login()}
+}
+function field(f,i,val){
+const id='f'+i;
+if(f[0]==='?')return `<label><input type="checkbox" id="${id}" ${val?'checked':''}> ${f.slice(1)}</label>`;
+if(f[0]==='*')return `<label>${f.slice(1)}<textarea id="${id}" rows="2">${esc(val)}</textarea></label>`;
+const [t,o]=f.split('=');
+return `<label>${t}${o?`<select id="${id}">${o.split('|').map(x=>`<option ${x===val?'selected':''}>${x}</option>`).join('')}</select>`:`<input id="${id}" value="${esc(val)}">`}</label>`;
+}
+const label=f=>f.replace(/^[*?]/,'').split('=')[0];
+const show=x=>S[x.type][1].map((f,i)=>x.v[i]?`${label(f)}${f[0]==='?'?' ✓':': '+esc(x.v[i])}`:'').filter(Boolean).join('\n');
+function home(d){
+const v=V[Math.floor(Date.parse(date)/864e5)%V.length],day=d.items.filter(x=>x.date===date);
+const month=d.items.filter(x=>x.date.startsWith(date.slice(0,7))),year=d.items.filter(x=>x.date.startsWith(date.slice(0,4)));
+const days=a=>new Set(a.filter(x=>['prayer','bible','check'].includes(x.type)).map(x=>x.date)).size;
+return `<div class="c"><div class="v">«${v[0]}»</div>(${v[1]})</div>
+<div class="c">سجلات هذا اليوم: ${day.length}\nأيام المتابعة هذا الشهر: ${days(month)}\nأيام المتابعة هذه السنة: ${days(year)}
+<span class="m">\nالأرقام للتنظيم فقط، وليست مقياسًا لعلاقتك بالله.</span></div>
+<div class="c"><b>جلسة تركيز</b> <span id="t">25:00</span> <button id="go">ابدأ 25 دقيقة</button> <button id="go30">قراءة 30 دقيقة</button></div>
+<div class="c"><b>نسخة احتياطية</b><p class="m">انسخ النص واحفظه عندك، أو الصق نسخة قديمة ثم اضغط استرجاع.</p><textarea id="bk" rows="3" dir="ltr"></textarea><button id="ex">أظهر نسختي</button> <button id="im">استرجاع</button></div>`;
+}
+function section(d){
+const [title,fields]=S[page],old=d.items.find(x=>x.id===edit);
+const list=d.items.filter(x=>x.type===page).sort((a,b)=>b.date.localeCompare(a.date));
+return `<h2>${title}</h2><form class="c" id="f">${fields.map((f,i)=>field(f,i,old?.v[i])).join('')}<button class="p">${old?'حفظ التعديل':'حفظ'}</button></form>
+<input id="q" placeholder="ابحث في السجل">
+${list.map(x=>`<div class="c rec"><span class="m">${x.date}</span>\n${show(x)}\n<button data-e="${x.id}">تعديل</button> <button data-d="${x.id}">حذف</button></div>`).join('')||'<p class="m">لا يوجد شيء بعد. ابدأ بأول تسجيل.</p>'}`;
+}
+function render(){
+if(!user)return login();
+const d=data();
+app.innerHTML=`<h1>أهلًا ${esc(d.name)}</h1>
+<input type="date" id="dt" value="${date}" aria-label="التاريخ">
+<nav>${[['home','الرئيسية'],...Object.entries(S).map(([k,v])=>[k,v[0]])].map(([k,t])=>`<button data-p="${k}" class="${k===page?'p':''}">${t}</button>`).join('')}<button id="out">خروج</button></nav>
+<p role="status">${esc(msg)}</p>${page==='home'?home(d):section(d)}`;
+msg='';
+const $=id=>document.getElementById(id);
+app.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{page=b.dataset.p;edit=null;render()});
+$('out').onclick=()=>{edit=null;clearInterval(timer);signOut(auth)};
+$('dt').onchange=e=>{date=e.target.value||today();edit=null;render()};
+if(page==='home'){
+const start=m=>{clearInterval(timer);const end=Date.now()+m*6e4;const tick=()=>{const s=Math.max(0,Math.round((end-Date.now())/1000));if($('t'))$('t').textContent=s?`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`:'انتهت الجلسة';if(!s)clearInterval(timer)};tick();timer=setInterval(tick,1000)};
+$('go').onclick=()=>start(25);$('go30').onclick=()=>start(30);
+$('ex').onclick=()=>{$('bk').value=JSON.stringify(data().items);$('bk').select()};
+$('im').onclick=async()=>{let a;try{a=JSON.parse($('bk').value);if(!Array.isArray(a)||!a.every(x=>S[x.type]&&Array.isArray(x.v)&&/^\d{4}-\d\d-\d\d$/.test(x.date)&&/^\w+$/.test(x.id)))throw 0}catch(e){msg='النسخة غير صحيحة';return render()}
+try{for(const x of a)await setDoc(ref(x.id),{id:x.id,type:x.type,date:x.date,v:x.v});await enter(auth.currentUser);msg='تم الاسترجاع';render()}catch(e){fail(e)}};
+return}
+$('f').onsubmit=async e=>{e.preventDefault();
+const v=S[page][1].map((f,i)=>f[0]==='?'?$('f'+i).checked:$('f'+i).value.trim()),old=cache.items.find(x=>x.id===edit);
+const item=old?{...old,v}:{id:'i'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),type:page,date,v};
+e.submitter.disabled=true;
+try{await setDoc(ref(item.id),item);if(old)old.v=v;else cache.items.push(item);edit=null;msg='تم الحفظ';render()}catch(x){e.submitter.disabled=false;app.querySelector('[role=status]').textContent='تعذر الحفظ، حاول مرة أخرى'}};
+$('q').oninput=e=>app.querySelectorAll('.rec').forEach(r=>r.hidden=!r.textContent.includes(e.target.value));
+app.querySelectorAll('[data-e]').forEach(b=>b.onclick=()=>{edit=b.dataset.e;render();scrollTo(0,0)});
+app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok=1;b.textContent='اضغط مرة أخرى للحذف';return}deleteDoc(ref(b.dataset.d)).then(()=>{cache.items=cache.items.filter(x=>x.id!==b.dataset.d);edit=null;render()}).catch(fail)});
+}
+if(firebaseConfig.apiKey==='PASTE_HERE')app.textContent='لسه محتاج تلصق إعدادات Firebase داخل الملف.';
+else{const f=initializeApp(firebaseConfig);auth=getAuth(f);db=getFirestore(f);app.textContent='جاري التحميل...';
+onAuthStateChanged(auth,u=>{if(signing)return;if(u)enter(u);else{user=cache=null;login()}})}
+</script>
+</body>
+</html>
